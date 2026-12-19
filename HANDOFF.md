@@ -16,7 +16,7 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 
 ## Notes
 - Development builds before the rename used the bundle ID `test.TaskCal`; their tasks are in `~/Library/Containers/test.TaskCal`. Nothing migrates them automatically.
-- The repo is `github.com/sridhar02/TaskCal` (private for now). README's download link works once the `v1.0.0` release is published.
+- The repo is `github.com/sridhar02/TaskCal` (public). README's download link works once the `v1.0.0` release is published.
 - The test target deploys to macOS 14.0 because Xcode's XCTest requires it. The app stays at 13.5.
 - Tests run inside the real app, so ⌘U briefly launches TaskCal, which can ask for notification permission or send that day's summary.
 - If `xcodebuild` says it requires Xcode, prefix it with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
