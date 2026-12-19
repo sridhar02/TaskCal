@@ -15,11 +15,14 @@ A small to-do calendar that lives in your Mac's menu bar. Click the icon to see 
 
 ## Install
 
-Requires macOS 13.5 or later.
+Requires macOS 13.5 or later, on Apple Silicon or Intel.
 
-There is no packaged release yet, so [build from source](#build-from-source) for now. Downloads will appear on the [Releases](https://github.com/sridhar02/TaskCal/releases) page.
+1. Download the DMG from the [latest release](https://github.com/sridhar02/TaskCal/releases/latest).
+2. Open it and drag TaskCal to Applications.
+3. Open TaskCal. macOS blocks it the first time, because the app isn't notarized by Apple.
+4. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once for each version you download.
 
-Releases won't be notarized by Apple at first, so macOS will block the first launch. To allow it, try to open TaskCal once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+TaskCal has no Dock icon or window. Look for the calendar in the menu bar.
 
 ## Build from source
 
@@ -28,8 +31,6 @@ You need Xcode 26.
 1. Clone the repo: `git clone https://github.com/sridhar02/TaskCal.git`
 2. Open `TaskCal.xcodeproj`.
 3. Press ⌘R to run or ⌘U to run the tests.
-
-TaskCal has no Dock icon or window. Look for the calendar in the menu bar.
 
 ## Your data
 

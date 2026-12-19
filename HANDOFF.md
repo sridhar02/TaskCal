@@ -16,7 +16,7 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 
 ## Notes
 - Development builds before the rename used the bundle ID `test.TaskCal`; their tasks are in `~/Library/Containers/test.TaskCal`. Nothing migrates them automatically.
-- README links assume the repo will be `github.com/sridhar02/TaskCal`. When the first release is out, update its Install section.
+- The repo is `github.com/sridhar02/TaskCal` (private for now). README's download link works once the `v1.0.0` release is published.
 - The test target deploys to macOS 14.0 because Xcode's XCTest requires it. The app stays at 13.5.
 - Tests run inside the real app, so ⌘U briefly launches TaskCal, which can ask for notification permission or send that day's summary.
 - If `xcodebuild` says it requires Xcode, prefix it with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
@@ -25,7 +25,7 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 1. ~~Tests into Xcode~~ (done)
 2. ~~Open-source release prep~~ (done, except retiring the SwiftPM folder `~/Developer/TaskCal`: the maintainer deletes it when ready)
 3. ~~DMG~~ (done: `./scripts/make-dmg.sh` writes `build/TaskCal-<version>.dmg`; universal, ad-hoc signed, not notarized)
-4. **CI:** workflows are written but have not run on GitHub yet. `test.yml` runs the tests on PRs and pushes to `main`. `release.yml` runs on a `v*` tag: it checks the tag against `MARKETING_VERSION`, runs the tests, builds the DMG and publishes a GitHub release. Both pin `macos-26` (Xcode 26.6). Add notarization (`notarytool`, `stapler`, Developer ID secrets) if the maintainer joins the Apple Developer Program ($99/yr).
+4. **CI:** workflows pass on GitHub; the publish job first runs on the first `v*` tag. `test.yml` runs the tests on PRs and pushes to `main`. `release.yml` runs on a `v*` tag: it checks the tag against `MARKETING_VERSION`, runs the tests, builds the DMG and publishes a GitHub release. Both pin `macos-26` (Xcode 26.6). Add notarization (`notarytool`, `stapler`, Developer ID secrets) if the maintainer joins the Apple Developer Program ($99/yr).
    - **To release:** set `MARKETING_VERSION` in Xcode for both targets, update CHANGELOG.md, merge to `main`, then `git tag v1.0.0 && git push origin v1.0.0`.
 5. **Later:** Sparkle auto-updates and a Homebrew cask in a personal tap.
 
