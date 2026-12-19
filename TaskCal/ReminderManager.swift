@@ -7,7 +7,8 @@ import UserNotifications
 protocol SummaryNotifier {
     func requestAuthorization() async
     func isAuthorized() async -> Bool
-    func post(id: String, title: String, body: String) async
+    /// Returns false if the notification couldn't be delivered.
+    func post(id: String, title: String, body: String) async -> Bool
 }
 
 @MainActor
@@ -26,13 +27,19 @@ struct SystemNotifier: SummaryNotifier {
             || settings.authorizationStatus == .provisional
     }
 
-    func post(id: String, title: String, body: String) async {
+    func post(id: String, title: String, body: String) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
-        try? await UNUserNotificationCenter.current().add(request)
+        do {
+            try await UNUserNotificationCenter.current().add(request)
+            return true
+        } catch {
+            NSLog("TaskCal: couldn't deliver summary: \(error)")
+            return false
+        }
     }
 }
 
@@ -87,9 +94,11 @@ final class ReminderManager: ObservableObject {
             guard await notifier.isAuthorized() else { return }
             // Re-check: another trigger may have sent it meanwhile.
             guard defaults.string(forKey: Self.lastDayKey) != today else { return }
+            // Mark the day before posting so overlapping triggers can't send twice.
             defaults.set(today, forKey: Self.lastDayKey)
             let summary = Self.summary(for: pending)
-            await notifier.post(id: "summary-\(today)", title: summary.title, body: summary.body)
+            let sent = await notifier.post(id: "summary-\(today)", title: summary.title, body: summary.body)
+            if !sent { defaults.removeObject(forKey: Self.lastDayKey) }   // Retry on the next trigger.
         }
     }
 

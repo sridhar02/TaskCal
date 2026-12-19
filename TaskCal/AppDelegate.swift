@@ -6,11 +6,14 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let store = TaskStore()
     private(set) lazy var reminders = ReminderManager(store: store)
+    private let model = PopoverModel()
 
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = MainMenu.make()
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.target = self
@@ -18,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
-        let host = NSHostingController(rootView: CalendarPopoverView(store: store, reminders: reminders))
+        let host = NSHostingController(rootView: CalendarPopoverView(store: store, reminders: reminders, model: model))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
@@ -37,8 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                        name: NSWorkspace.didWakeNotification, object: nil)
         ws.addObserver(self, selector: #selector(didWake(_:)),
                        name: NSWorkspace.screensDidWakeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(dayChanged(_:)),
-                                               name: .NSCalendarDayChanged, object: nil)
+        // queue: .main because the system may post this from another thread.
+        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshIcon() }
+        }
     }
 
     // MARK: Icon
@@ -51,10 +56,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc private func didWake(_ note: Notification) {
         refreshIcon()
         reminders.sendSummaryIfNeeded()
-    }
-
-    @objc private func dayChanged(_ note: Notification) {
-        refreshIcon()
     }
 
     // MARK: Clicks
@@ -72,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            model.willOpen()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
             popover.contentViewController?.view.window?.makeKey()

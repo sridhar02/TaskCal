@@ -28,13 +28,16 @@ private func date(_ y: Int, _ m: Int, _ d: Int, hour: Int = 9) -> Date {
 @MainActor
 private final class FakeNotifier: SummaryNotifier {
     var authorized = true
+    var delivers = true
     var authorizationRequests = 0
     var posts: [(id: String, title: String, body: String)] = []
 
     func requestAuthorization() async { authorizationRequests += 1 }
     func isAuthorized() async -> Bool { authorized }
-    func post(id: String, title: String, body: String) async {
+    func post(id: String, title: String, body: String) async -> Bool {
+        guard delivers else { return false }
         posts.append((id, title, body))
+        return true
     }
 }
 
@@ -130,9 +133,58 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.tasks.map(\.done), [true])
     }
 
-    func testCorruptFileLoadsEmpty() throws {
-        try Data("not json".utf8).write(to: url)
-        XCTAssertTrue(TaskStore(fileURL: url).tasks.isEmpty)
+    func testUnreadableFileIsBackedUpNotOverwritten() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TaskCalTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("tasks.json")
+        try Data("not json".utf8).write(to: file)
+
+        let store = TaskStore(fileURL: file)
+        XCTAssertTrue(store.tasks.isEmpty)
+        XCTAssertNotNil(store.problem)
+        store.add(title: "New", day: "2026-12-19", colorIndex: 0)
+        XCTAssertNil(store.problem)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let backup = try XCTUnwrap(names.first { $0.hasPrefix("tasks-unreadable-") })
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent(backup), encoding: .utf8), "not json")
+        XCTAssertEqual(TaskStore(fileURL: file).tasks.map(\.title), ["New"])
+    }
+
+    func testUnreadableFileIsKeptWhenBackupFails() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TaskCalTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("tasks.json")
+        try Data("not json".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        let store = TaskStore(fileURL: file)
+        // Even if the folder becomes writable again, the old file must survive.
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        store.add(title: "New", day: "2026-12-19", colorIndex: 0)
+        XCTAssertNotNil(store.problem)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "not json")
+    }
+
+    func testFailedSaveIsReportedAndClearsOnSuccess() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TaskCalTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = TaskStore(fileURL: folder.appendingPathComponent("tasks.json"))   // folder doesn't exist
+        XCTAssertNil(store.problem)
+        store.add(title: "A", day: "2026-12-19", colorIndex: 0)
+        XCTAssertNotNil(store.problem)
+
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        store.add(title: "B", day: "2026-12-19", colorIndex: 0)
+        XCTAssertNil(store.problem)
     }
 
     func testCallbacksFire() {
@@ -249,6 +301,26 @@ final class ReminderManagerTests: XCTestCase {
         XCTAssertEqual(notifier.posts.count, 1)
     }
 
+    func testFailedDeliveryIsRetried() async {
+        notifier.delivers = false
+        store.add(title: "A", day: todayKey, colorIndex: 0)
+        await reminders.sendSummaryIfNeeded()?.value
+        XCTAssertNil(defaults.string(forKey: ReminderManager.lastDayKey))
+
+        notifier.delivers = true
+        await reminders.sendSummaryIfNeeded()?.value
+        XCTAssertEqual(notifier.posts.count, 1)
+    }
+
+    func testOverlappingTriggersSendOnce() async {
+        store.add(title: "A", day: todayKey, colorIndex: 0)
+        let first = reminders.sendSummaryIfNeeded()
+        let second = reminders.sendSummaryIfNeeded()
+        await first?.value
+        await second?.value
+        XCTAssertEqual(notifier.posts.count, 1)
+    }
+
     func testEnabledDefaultsToTrueAndIsRemembered() {
         XCTAssertTrue(reminders.enabled)
         reminders.enabled = false
@@ -261,6 +333,48 @@ final class ReminderManagerTests: XCTestCase {
         let s = ReminderManager.summary(for: tasks)
         XCTAssertEqual(s.title, "7 tasks today")
         XCTAssertEqual(s.body, "• T1\n• T2\n• T3\n• T4\n• T5\n+ 2 more")
+    }
+}
+
+// MARK: - Popover
+
+@MainActor
+final class PopoverModelTests: XCTestCase {
+    private var now = Date()
+
+    func testOpeningOnANewDaySelectsToday() {
+        now = date(2026, 12, 31)
+        let model = PopoverModel(now: { [unowned self] in self.now })
+        now = date(2027, 1, 1)
+        model.willOpen()
+        XCTAssertEqual(DayKey.key(model.selected), "2027-01-01")
+        XCTAssertEqual(DayKey.key(model.month), "2027-01-01")
+    }
+
+    func testReopeningTheSameDayKeepsSelection() {
+        now = date(2026, 12, 19)
+        let model = PopoverModel(now: { [unowned self] in self.now })
+        model.selected = date(2026, 12, 25)
+        now = date(2026, 12, 19, hour: 22)
+        model.willOpen()
+        XCTAssertEqual(DayKey.key(model.selected), "2026-12-25")
+    }
+
+    func testOpeningClearsLoginNote() {
+        let model = PopoverModel()
+        model.loginNote = "Approve in Login Items"
+        model.willOpen()
+        XCTAssertNil(model.loginNote)
+    }
+}
+
+@MainActor
+final class MainMenuTests: XCTestCase {
+    func testAppInstallsEditingShortcuts() {
+        let items = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+        for key in ["z", "Z", "x", "c", "v", "a"] {
+            XCTAssertTrue(items.contains { $0.keyEquivalent == key }, "missing ⌘\(key)")
+        }
     }
 }
 
