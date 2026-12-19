@@ -4,7 +4,7 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 
 ## Done
 - Native SwiftUI/AppKit menu bar app with every feature in the AGENTS.md feature contract. It builds and runs from Xcode.
-- UI redesign: violet accent, an 8-color palette (Coral, Apricot, Sun, Mint, Lagoon, Sky, Lavender, Rose), colored day dots, task cards, a progress ring, a composer field with a colored send button, and a "N tasks left today" footer.
+- UI redesign: violet accent, an 8-color palette (Coral, Apricot, Sun, Mint, Lagoon, Sky, Lavender, Rose), colored day dots, task rows, a progress ring, a composer field with a colored send button, and a "N tasks left today" footer.
 - Fixed: the task list now scrolls to a newly added task (`ScrollViewReader` + `scrollTarget`).
 - Fixed: added the missing `import Combine` in TaskStore and ReminderManager.
 - Testability refactor: `TaskStore(fileURL:)`, `ReminderManager(store:defaults:notifier:now:)`, `MonthLayout`, and `StatusIcon.isLight` made internal.
@@ -12,6 +12,7 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 - Fixed: `SystemNotifier` now has a `nonisolated init()`, so it compiles as a default argument in `ReminderManager.init`.
 - Release prep: bundle ID `io.github.sridhar02.taskcal`, version 1.0.0, app icon, `.gitignore`, MIT licence, README, CONTRIBUTING, CHANGELOG, and issue/PR templates.
 - Review fixes: unreadable task files are backed up, save errors are shown, failed summaries are retried, the popover returns to today on a new day, the login item message clears, editing shortcuts work, and the midnight icon refresh runs on the main thread.
+- Popover visual pass: dots sit closer to their dates, quieter task rows, readable violet in dark mode, better contrast, aligned footer, and an updated README screenshot.
 
 ## Notes
 - Development builds before the rename used the bundle ID `test.TaskCal`; their tasks are in `~/Library/Containers/test.TaskCal`. Nothing migrates them automatically.
