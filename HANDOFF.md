@@ -22,8 +22,8 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 ## Next steps (in order)
 1. ~~Tests into Xcode~~ (done)
 2. ~~Open-source release prep~~ (done, except retiring the SwiftPM folder `~/Developer/TaskCal`: the maintainer deletes it when ready)
-3. **DMG:** archive, export (Copy App for now, Developer ID later), then `create-dmg --volname "TaskCal" --app-drop-link 450 150 TaskCal-<ver>.dmg export/TaskCal.app`. Put this in `scripts/make-dmg.sh`.
-4. **CI (GitHub Actions, macos-latest):** run `xcodebuild test` on PRs. On a `v*` tag: archive, export, create the DMG, and attach it to a GitHub Release (`softprops/action-gh-release`). Start unsigned or ad-hoc. Keep notarization steps (`notarytool`, `stapler`, Developer ID cert secrets) behind a flag for when the maintainer joins the Apple Developer Program ($99/yr).
+3. ~~DMG~~ (done: `./scripts/make-dmg.sh` writes `build/TaskCal-<version>.dmg`; universal, ad-hoc signed, not notarized)
+4. **CI (GitHub Actions, macos-latest):** run `xcodebuild test` on PRs. On a `v*` tag: `brew install create-dmg`, run `scripts/make-dmg.sh`, and attach the DMG to a GitHub Release (`softprops/action-gh-release`). Start unsigned or ad-hoc. Keep notarization steps (`notarytool`, `stapler`, Developer ID cert secrets) behind a flag for when the maintainer joins the Apple Developer Program ($99/yr).
 5. **Later:** Sparkle auto-updates and a Homebrew cask in a personal tap.
 
 ## Feature backlog (Itsycal-inspired, not started)

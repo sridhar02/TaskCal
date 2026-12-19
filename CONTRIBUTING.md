@@ -12,6 +12,8 @@ xcodebuild -project TaskCal.xcodeproj -scheme TaskCal test
 
 The tests run inside the real app, so TaskCal starts briefly and may ask for notification permission.
 
+To package the app as a DMG, run `brew install create-dmg` once, then `./scripts/make-dmg.sh`. The result goes in `build/`.
+
 ## Guidelines
 
 - Choose the simplest solution that works.
