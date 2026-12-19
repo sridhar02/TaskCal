@@ -53,6 +53,7 @@ A Swift Package copy with the same sources plus `Tests/TaskCalTests/TaskCalTests
 - **Every file that uses `ObservableObject`/`@Published` must `import Combine`.** Xcode 26's member import visibility rejects it otherwise.
 - Default isolation is MainActor. UNUserNotificationCenter delegate methods are `nonisolated`. Mark new protocols and test classes `@MainActor` explicitly so they also compile under SwiftPM.
 - Keep logic testable and out of views: inject file URLs, `UserDefaults`, notifier and clock (`now: () -> Date`). Put pure math in enums like `MonthLayout`.
+- Popover design: a task's color appears once per row, as its ring, and matches its calendar dot. The add field is laid out like the next row. Use `Theme.accent` for violet text (it adapts to dark mode) and `Theme.glyph(on:)` for marks on palette colors.
 - The popover's `onAppear` fires only once per launch. Put per-open refreshes in `PopoverModel.willOpen()`.
 - An unreadable `tasks.json` is moved to `tasks-unreadable-<UUID>.json`, never overwritten. `TaskStore.problem` shows load and save errors in the footer.
 - `ReminderManager.sendSummaryIfNeeded()` returns its `Task`; tests await it.

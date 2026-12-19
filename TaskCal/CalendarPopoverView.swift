@@ -2,13 +2,24 @@ import AppKit
 import SwiftUI
 
 enum Theme {
-    static let accent = Color(red: 0.42, green: 0.39, blue: 1.0)      // #6B63FF
-    static let accent2 = Color(red: 0.66, green: 0.48, blue: 0.98)    // #A87AFA
-    static let accentSoft = Color(red: 0.42, green: 0.39, blue: 1.0).opacity(0.16)
-    static let card = Color.primary.opacity(0.045)
-    static let cardHover = Color.primary.opacity(0.09)
-    static let gradient = LinearGradient(colors: [accent, accent2],
+    /// Violet for text and rings; lighter in dark mode so it stays readable.
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.66, green: 0.64, blue: 1.0, alpha: 1)      // #A8A3FF
+            : NSColor(srgbRed: 0.36, green: 0.32, blue: 0.93, alpha: 1)     // #5C52ED
+    })
+    static let accentSoft = accent.opacity(0.14)
+    static let fill = Color.primary.opacity(0.05)
+    static let fillHover = Color.primary.opacity(0.09)
+    /// The selected day: #6B63FF to #A87AFA in both modes.
+    static let gradient = LinearGradient(colors: [Color(red: 0.42, green: 0.39, blue: 1.0),
+                                                  Color(red: 0.66, green: 0.48, blue: 0.98)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Black or white, whichever reads better on a palette color.
+    static func glyph(on colorIndex: Int) -> Color {
+        StatusIcon.isLight(TaskPalette.nsColor(colorIndex)) ? .black.opacity(0.75) : .white
+    }
 }
 
 struct CalendarPopoverView: View {
@@ -28,10 +39,11 @@ struct CalendarPopoverView: View {
     private var pickedColor: Color { TaskPalette.color(colorIndex) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             MonthGrid(month: model.month, selected: $model.selected, store: store)
                 .animation(.easeInOut(duration: 0.18), value: model.month)
+            Divider()
             taskSection
             footer
         }
@@ -70,34 +82,26 @@ struct CalendarPopoverView: View {
     private var taskSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(model.selected, format: .dateTime.weekday(.wide))
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(0.8)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Theme.accent)
-                    Text(model.selected, format: .dateTime.day().month(.wide))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                }
+                Text(model.selected, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Spacer()
                 if !dayTasks.isEmpty {
                     ProgressBadge(done: dayTasks.filter(\.done).count, total: dayTasks.count)
                 }
             }
+            .frame(height: 20)
 
             if dayTasks.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "sun.max.fill")
-                        .foregroundStyle(TaskPalette.color(2))
-                    Text("Nothing planned. Add a task below.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 6)
+                Text("No tasks for this day yet.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 0) {
                             ForEach(dayTasks) { task in
                                 TaskRow(task: task,
                                         onToggle: { withAnimation(.easeInOut(duration: 0.2)) { store.toggle(task.id) } },
@@ -108,6 +112,15 @@ struct CalendarPopoverView: View {
                     }
                     .frame(maxHeight: 190)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Soft edge, so a long list doesn't end in a hard cut. It only
+                    // covers row padding when scrolled to the end.
+                    .mask {
+                        VStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 8)
+                        }
+                    }
                     .onChange(of: scrollTarget) { target in
                         guard let target else { return }
                         // Wait one runloop so the new row is laid out first.
@@ -124,16 +137,15 @@ struct CalendarPopoverView: View {
             composer
             swatches
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
     }
 
+    /// Laid out like a task row, with an empty ring in the picked color.
     private var composer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Circle()
-                .fill(pickedColor)
-                .frame(width: 9, height: 9)
-            TextField("Add a task…", text: $newTitle)
+                .strokeBorder(pickedColor, lineWidth: 1.8)
+                .frame(width: 18, height: 18)
+            TextField("Add a task", text: $newTitle)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($titleFocused)
@@ -141,24 +153,24 @@ struct CalendarPopoverView: View {
             Button(action: addTask) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(canAdd ? Theme.glyph(on: colorIndex) : Color.secondary)
                     .frame(width: 22, height: 22)
-                    .background(Circle().fill(canAdd ? pickedColor : Color.secondary.opacity(0.3)))
+                    .background(Circle().fill(canAdd ? pickedColor : Theme.fillHover))
             }
             .buttonStyle(.plain)
             .disabled(!canAdd)
             .help("Add task")
         }
-        .padding(.leading, 11)
+        .padding(.leading, 8)
         .padding(.trailing, 5)
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor).opacity(0.55))
+                .fill(Theme.fill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(titleFocused ? pickedColor.opacity(0.85) : Color.primary.opacity(0.08),
+                .strokeBorder(titleFocused ? pickedColor : Color.primary.opacity(0.1),
                               lineWidth: 1)
         )
         .animation(.easeOut(duration: 0.15), value: titleFocused)
@@ -203,16 +215,17 @@ struct CalendarPopoverView: View {
                 Label("Settings", systemImage: "gearshape")
             }
             .menuStyle(.borderlessButton)
+            .tint(.secondary)
             .fixedSize()
+            .padding(.leading, -4)      // Cancels the menu's own inset.
 
             Spacer()
 
             Text(store.problem ?? model.loginNote ?? todaySummary)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(store.problem == nil ? Color.secondary : Color.red)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 2)
     }
 
     private var todaySummary: String {
@@ -239,12 +252,13 @@ private struct MonthGrid: View {
 
     var body: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-        LazyVGrid(columns: columns, spacing: 2) {
+        LazyVGrid(columns: columns, spacing: 4) {
             ForEach(Array(weekdays.enumerated()), id: \.offset) { _, day in
                 Text(day.0)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(day.1 ? Theme.accent.opacity(0.7) : Color.secondary)
-                    .padding(.bottom, 4)
+                    .foregroundStyle(.secondary)
+                    .opacity(day.1 ? 0.7 : 1)
+                    .padding(.bottom, 2)
             }
             ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
                 if let date {
@@ -264,7 +278,7 @@ private struct MonthGrid: View {
                             }
                         }
                 } else {
-                    Color.clear.frame(height: 38)
+                    Color.clear.frame(height: 34)
                 }
             }
         }
@@ -287,32 +301,30 @@ private struct DayCell: View {
     }
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 1) {
             Text("\(Calendar.current.component(.day, from: date))")
                 .font(.system(size: 13, weight: (isToday || isSelected) ? .semibold : .regular, design: .rounded))
                 .foregroundStyle(textColor)
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
                 .background {
                     if isSelected {
-                        Circle()
-                            .fill(Theme.gradient)
-                            .shadow(color: Theme.accent.opacity(0.45), radius: 5, y: 2)
+                        Circle().fill(Theme.gradient)
                     } else if isToday {
                         Circle().strokeBorder(Theme.accent, lineWidth: 1.5)
                     } else if hovering {
-                        Circle().fill(Theme.cardHover)
+                        Circle().fill(Theme.fillHover)
                     }
                 }
             // One dot per unfinished task (up to 3), in the task's color.
             HStack(spacing: 2) {
                 ForEach(Array(dots.enumerated()), id: \.offset) { _, c in
-                    Circle().fill(c).frame(width: 4, height: 4)
+                    Circle().fill(c).frame(width: 5, height: 5)
                 }
             }
-            .frame(height: 4)
+            .frame(height: 5)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 38)
+        .frame(height: 34)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }
@@ -332,7 +344,7 @@ private struct IconButton: View {
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(hovering ? Theme.cardHover : Theme.card))
+                .background(Circle().fill(hovering ? Theme.fillHover : Theme.fill))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -368,11 +380,8 @@ private struct ProgressBadge: View {
             Text(complete ? "All done" : "\(done)/\(total)")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(complete ? ringColor : .secondary)
+                .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(Color.primary.opacity(0.05)))
     }
 }
 
@@ -412,7 +421,7 @@ private struct TaskRow: View {
                         Circle().fill(color)
                         Image(systemName: "checkmark")
                             .font(.system(size: 8, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.glyph(on: task.colorIndex))
                     }
                 }
                 .frame(width: 18, height: 18)
@@ -425,6 +434,7 @@ private struct TaskRow: View {
                 .strikethrough(task.done, color: .secondary)
                 .foregroundStyle(task.done ? Color.secondary : Color.primary)
                 .lineLimit(2)
+                .help(task.title)
 
             Spacer(minLength: 4)
 
@@ -432,28 +442,21 @@ private struct TaskRow: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 18, height: 18)
-                    .background(Circle().fill(Theme.cardHover))
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(hovering ? Theme.fillHover : .clear))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .opacity(hovering ? 1 : 0.35)
+            .opacity(hovering ? 1 : 0.6)
             .help("Delete task")
         }
-        .padding(.vertical, 7)
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .padding(.leading, 8)
+        .padding(.trailing, 5)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(color.opacity(hovering ? 0.18 : 0.10))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(hovering ? Theme.fill : .clear)
         )
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(color)
-                .frame(width: 3)
-                .padding(.vertical, 7)
-                .padding(.leading, 4)
-        }
-        .opacity(task.done ? 0.7 : 1)
         .onHover { hovering = $0 }
     }
 }
