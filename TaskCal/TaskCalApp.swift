@@ -1,17 +1,14 @@
-//
-//  TaskCalApp.swift
-//  TaskCal
-//
-//  Created by SRIDHAR on 19/12/2026.
-//
-
-import SwiftUI
+import AppKit
 
 @main
-struct TaskCalApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
+struct TaskCalMain {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        // Menu bar only: no Dock icon, no main window.
+        app.setActivationPolicy(.accessory)
+        app.run()
     }
 }
