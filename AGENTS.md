@@ -33,6 +33,7 @@ TaskCal/                    Xcode project root (TaskCal.xcodeproj); synced folde
     TaskCalTests.swift      XCTest tests, hosted in TaskCal.app
   scripts/make-icon.swift   Regenerates the AppIcon PNGs (swift scripts/make-icon.swift)
   scripts/make-dmg.sh       Builds build/TaskCal-<version>.dmg (needs create-dmg)
+  .github/workflows/        test.yml (PRs, main) and release.yml (v* tags build and publish the DMG)
   docs/screenshot.png       README screenshot (sample tasks only)
 ```
 A Swift Package copy with the same sources plus `Tests/TaskCalTests/TaskCalTests.swift` and `build.sh` lives at `~/Developer/TaskCal`. **The Xcode project is the source of truth.**

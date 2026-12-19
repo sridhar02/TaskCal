@@ -25,7 +25,8 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 1. ~~Tests into Xcode~~ (done)
 2. ~~Open-source release prep~~ (done, except retiring the SwiftPM folder `~/Developer/TaskCal`: the maintainer deletes it when ready)
 3. ~~DMG~~ (done: `./scripts/make-dmg.sh` writes `build/TaskCal-<version>.dmg`; universal, ad-hoc signed, not notarized)
-4. **CI (GitHub Actions, macos-latest):** run `xcodebuild test` on PRs. On a `v*` tag: `brew install create-dmg`, run `scripts/make-dmg.sh`, and attach the DMG to a GitHub Release (`softprops/action-gh-release`). Start unsigned or ad-hoc. Keep notarization steps (`notarytool`, `stapler`, Developer ID cert secrets) behind a flag for when the maintainer joins the Apple Developer Program ($99/yr).
+4. **CI:** workflows are written but have not run on GitHub yet. `test.yml` runs the tests on PRs and pushes to `main`. `release.yml` runs on a `v*` tag: it checks the tag against `MARKETING_VERSION`, runs the tests, builds the DMG and publishes a GitHub release. Both pin `macos-26` (Xcode 26.6). Add notarization (`notarytool`, `stapler`, Developer ID secrets) if the maintainer joins the Apple Developer Program ($99/yr).
+   - **To release:** set `MARKETING_VERSION` in Xcode for both targets, update CHANGELOG.md, merge to `main`, then `git tag v1.0.0 && git push origin v1.0.0`.
 5. **Later:** Sparkle auto-updates and a Homebrew cask in a personal tap.
 
 ## Feature backlog (Itsycal-inspired, not started)

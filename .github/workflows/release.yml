@@ -1,0 +1,57 @@
+name: Release
+
+# Pushing a tag such as v1.0.0 tests the app, builds the DMG and publishes a release.
+# Pull requests that touch the packaging only build the DMG, as a check.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - scripts/make-dmg.sh
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' TaskCal.xcodeproj/project.pbxproj | sort -u)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match MARKETING_VERSION $version"
+            exit 1
+          fi
+      - name: Run tests
+        if: github.ref_type == 'tag'
+        run: xcodebuild -project TaskCal.xcodeproj -scheme TaskCal -destination "platform=macOS" test
+      - name: Install create-dmg
+        run: brew install create-dmg
+      - name: Build the DMG
+        run: ./scripts/make-dmg.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dmg
+          path: build/TaskCal-*.dmg
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dmg
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" TaskCal-*.dmg --verify-tag --generate-notes --title "TaskCal ${GITHUB_REF_NAME#v}"
