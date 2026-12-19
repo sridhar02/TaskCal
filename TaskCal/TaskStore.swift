@@ -5,6 +5,8 @@ import Foundation
 @MainActor
 final class TaskStore: ObservableObject {
     @Published private(set) var tasks: [TaskItem] = []
+    /// Short message for the footer when loading or saving fails.
+    @Published private(set) var problem: String?
 
     /// Called after any change (used to refresh the menu bar icon).
     var onChange: (() -> Void)?
@@ -12,6 +14,8 @@ final class TaskStore: ObservableObject {
     var onTaskAdded: ((String) -> Void)?
 
     private let fileURL: URL
+    /// False when an unreadable file couldn't be backed up, so it is never overwritten.
+    private var canSave = true
 
     /// Pass a `fileURL` in tests; the app uses Application Support.
     init(fileURL: URL? = nil) {
@@ -64,20 +68,45 @@ final class TaskStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let decoded = try? decoder.decode([TaskItem].self, from: data) {
-            tasks = decoded
+        do {
+            tasks = try decoder.decode([TaskItem].self, from: Data(contentsOf: fileURL))
+        } catch {
+            NSLog("TaskCal: couldn't read tasks: \(error)")
+            problem = "Couldn't read saved tasks"
+            backUpUnreadableFile()
+        }
+    }
+
+    /// Moves the file aside so the next save doesn't replace it.
+    private func backUpUnreadableFile() {
+        let name = fileURL.deletingPathExtension().lastPathComponent
+        let backup = fileURL.deletingLastPathComponent()
+            .appendingPathComponent("\(name)-unreadable-\(UUID().uuidString).json")
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: backup)
+        } catch {
+            NSLog("TaskCal: couldn't back up unreadable tasks: \(error)")
+            canSave = false
         }
     }
 
     private func save() {
+        guard canSave else {
+            problem = "Couldn't save tasks"
+            return
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted]
-        if let data = try? encoder.encode(tasks) {
-            try? data.write(to: fileURL, options: .atomic)
+        do {
+            try encoder.encode(tasks).write(to: fileURL, options: .atomic)
+            problem = nil
+        } catch {
+            NSLog("TaskCal: couldn't save tasks: \(error)")
+            problem = "Couldn't save tasks"
         }
     }
 }

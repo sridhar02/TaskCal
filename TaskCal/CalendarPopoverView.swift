@@ -14,19 +14,15 @@ enum Theme {
 struct CalendarPopoverView: View {
     @ObservedObject var store: TaskStore
     @ObservedObject var reminders: ReminderManager
+    @ObservedObject var model: PopoverModel
 
-    @State private var month: Date = Calendar.current.startOfMonth(Date())
-    @State private var selected: Date = Calendar.current.startOfDay(for: Date())
     @State private var newTitle = ""
     @AppStorage("lastColorIndex") private var colorIndex = 5
-    @State private var launchAtLogin = LoginItem.isEnabled
-    @State private var loginNote: String?
     @FocusState private var titleFocused: Bool
     /// Set after adding a task so the list scrolls to it.
     @State private var scrollTarget: UUID?
 
-    private var cal: Calendar { Calendar.current }
-    private var selectedKey: String { DayKey.key(selected) }
+    private var selectedKey: String { DayKey.key(model.selected) }
     private var dayTasks: [TaskItem] { store.tasks(on: selectedKey) }
     private var canAdd: Bool { !newTitle.trimmingCharacters(in: .whitespaces).isEmpty }
     private var pickedColor: Color { TaskPalette.color(colorIndex) }
@@ -34,8 +30,8 @@ struct CalendarPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
-            MonthGrid(month: month, selected: $selected, store: store)
-                .animation(.easeInOut(duration: 0.18), value: month)
+            MonthGrid(month: model.month, selected: $model.selected, store: store)
+                .animation(.easeInOut(duration: 0.18), value: model.month)
             taskSection
             footer
         }
@@ -48,14 +44,14 @@ struct CalendarPopoverView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text(month, format: .dateTime.month(.wide))
+            Text(model.month, format: .dateTime.month(.wide))
                 .font(.system(size: 20, weight: .bold, design: .rounded))
-            Text(month, format: .dateTime.year())
+            Text(model.month, format: .dateTime.year())
                 .font(.system(size: 20, weight: .regular, design: .rounded))
                 .foregroundStyle(.secondary)
             Spacer()
-            IconButton(systemName: "chevron.left", help: "Previous month") { shiftMonth(-1) }
-            Button(action: goToday) {
+            IconButton(systemName: "chevron.left", help: "Previous month") { model.shiftMonth(-1) }
+            Button(action: model.goToday) {
                 Text("Today")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.accent)
@@ -65,18 +61,8 @@ struct CalendarPopoverView: View {
             }
             .buttonStyle(.plain)
             .help("Jump to today")
-            IconButton(systemName: "chevron.right", help: "Next month") { shiftMonth(1) }
+            IconButton(systemName: "chevron.right", help: "Next month") { model.shiftMonth(1) }
         }
-    }
-
-    private func shiftMonth(_ by: Int) {
-        if let m = cal.date(byAdding: .month, value: by, to: month) { month = m }
-    }
-
-    private func goToday() {
-        let now = Date()
-        month = cal.startOfMonth(now)
-        selected = cal.startOfDay(for: now)
     }
 
     // MARK: Tasks
@@ -85,12 +71,12 @@ struct CalendarPopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(selected, format: .dateTime.weekday(.wide))
+                    Text(model.selected, format: .dateTime.weekday(.wide))
                         .font(.system(size: 10, weight: .bold))
                         .tracking(0.8)
                         .textCase(.uppercase)
                         .foregroundStyle(Theme.accent)
-                    Text(selected, format: .dateTime.day().month(.wide))
+                    Text(model.selected, format: .dateTime.day().month(.wide))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                 }
                 Spacer()
@@ -208,8 +194,8 @@ struct CalendarPopoverView: View {
             Menu {
                 Toggle("Reminders", isOn: $reminders.enabled)
                 Toggle("Launch at login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { setLaunchAtLogin($0) }
+                    get: { model.launchAtLogin },
+                    set: { model.setLaunchAtLogin($0) }
                 ))
                 Divider()
                 Button("Quit TaskCal") { NSApp.terminate(nil) }
@@ -221,13 +207,12 @@ struct CalendarPopoverView: View {
 
             Spacer()
 
-            Text(loginNote ?? todaySummary)
+            Text(store.problem ?? model.loginNote ?? todaySummary)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .padding(.horizontal, 2)
-        .onAppear { launchAtLogin = LoginItem.isEnabled }
     }
 
     private var todaySummary: String {
@@ -236,20 +221,6 @@ struct CalendarPopoverView: View {
         case 0: return "Today is all clear"
         case 1: return "1 task left today"
         default: return "\(left) tasks left today"
-        }
-    }
-
-    private func setLaunchAtLogin(_ on: Bool) {
-        loginNote = nil
-        do {
-            try LoginItem.set(on)
-        } catch {
-            loginNote = "Couldn't change login item"
-        }
-        launchAtLogin = LoginItem.isEnabled
-        if on && LoginItem.needsApproval {
-            loginNote = "Approve in Login Items"
-            LoginItem.openSettings()
         }
     }
 }

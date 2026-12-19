@@ -8,9 +8,10 @@ Read `AGENTS.md` first. This file covers where things stand and what to do next.
 - Fixed: the task list now scrolls to a newly added task (`ScrollViewReader` + `scrollTarget`).
 - Fixed: added the missing `import Combine` in TaskStore and ReminderManager.
 - Testability refactor: `TaskStore(fileURL:)`, `ReminderManager(store:defaults:notifier:now:)`, `MonthLayout`, and `StatusIcon.isLight` made internal.
-- `TaskCalTests` target added to the Xcode project (hosted in TaskCal.app). All 29 tests pass and the Release build compiles (Xcode 26.6).
+- `TaskCalTests` target added to the Xcode project (hosted in TaskCal.app). All 37 tests pass and the Release build compiles (Xcode 26.6).
 - Fixed: `SystemNotifier` now has a `nonisolated init()`, so it compiles as a default argument in `ReminderManager.init`.
 - Release prep: bundle ID `io.github.sridhar02.taskcal`, version 1.0.0, app icon, `.gitignore`, MIT licence, README, CONTRIBUTING, CHANGELOG, and issue/PR templates.
+- Review fixes: unreadable task files are backed up, save errors are shown, failed summaries are retried, the popover returns to today on a new day, the login item message clears, editing shortcuts work, and the midnight icon refresh runs on the main thread.
 
 ## Notes
 - Development builds before the rename used the bundle ID `test.TaskCal`; their tasks are in `~/Library/Containers/test.TaskCal`. Nothing migrates them automatically.

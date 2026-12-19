@@ -27,8 +27,10 @@ TaskCal/                    Xcode project root (TaskCal.xcodeproj); synced folde
     ReminderManager.swift   Once-per-day summary; SummaryNotifier protocol + SystemNotifier
     StatusIcon.swift        Draws the plain or colored menu bar icon
     LoginItem.swift         SMAppService wrapper
+    PopoverModel.swift      Selected day, month and login item state; willOpen() runs before each show
+    MainMenu.swift          Invisible Edit menu so ⌘X/C/V/A/Z work in text fields
   TaskCalTests/
-    TaskCalTests.swift      29 XCTest tests, hosted in TaskCal.app
+    TaskCalTests.swift      XCTest tests, hosted in TaskCal.app
   scripts/make-icon.swift   Regenerates the AppIcon PNGs (swift scripts/make-icon.swift)
   scripts/make-dmg.sh       Builds build/TaskCal-<version>.dmg (needs create-dmg)
   docs/screenshot.png       README screenshot (sample tasks only)
@@ -51,6 +53,8 @@ A Swift Package copy with the same sources plus `Tests/TaskCalTests/TaskCalTests
 - **Every file that uses `ObservableObject`/`@Published` must `import Combine`.** Xcode 26's member import visibility rejects it otherwise.
 - Default isolation is MainActor. UNUserNotificationCenter delegate methods are `nonisolated`. Mark new protocols and test classes `@MainActor` explicitly so they also compile under SwiftPM.
 - Keep logic testable and out of views: inject file URLs, `UserDefaults`, notifier and clock (`now: () -> Date`). Put pure math in enums like `MonthLayout`.
+- The popover's `onAppear` fires only once per launch. Put per-open refreshes in `PopoverModel.willOpen()`.
+- An unreadable `tasks.json` is moved to `tasks-unreadable-<UUID>.json`, never overwritten. `TaskStore.problem` shows load and save errors in the footer.
 - `ReminderManager.sendSummaryIfNeeded()` returns its `Task`; tests await it.
 - Supports macOS 13, so the deprecation warning on single-parameter `onChange(of:)` is expected. Don't raise the deployment target without asking.
 - Console noise in debug runs is harmless system logging: `com.apple.linkd.autoShortcut`, `FBSScene … NSStatusItemView`, `ViewBridge … Code=18`, `fopen failed … errno = 2`.
