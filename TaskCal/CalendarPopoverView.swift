@@ -139,12 +139,15 @@ struct CalendarPopoverView: View {
         }
     }
 
-    /// Laid out like a task row, with an empty ring in the picked color.
+    /// Laid out like a task row, with a plus in the picked color where the ring goes.
     private var composer: some View {
         HStack(spacing: 10) {
-            Circle()
-                .strokeBorder(pickedColor, lineWidth: 1.8)
+            Image(systemName: "plus")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(pickedColor)
                 .frame(width: 18, height: 18)
+                .contentShape(Rectangle())
+                .onTapGesture { titleFocused = true }
             TextField("Add a task", text: $newTitle)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
@@ -425,6 +428,10 @@ private struct TaskRow: View {
                     }
                 }
                 .frame(width: 18, height: 18)
+                // Without this, only the ring's outline is clickable.
+                .padding(4)
+                .contentShape(Circle())
+                .padding(-4)
             }
             .buttonStyle(.plain)
             .help(task.done ? "Mark as not done" : "Mark as done")
